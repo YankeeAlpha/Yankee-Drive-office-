@@ -64,8 +64,8 @@ Dokumenty sa automaticky ukladajú do úložiska prehliadača na vašom počíta
 
 ## Obmedzenia (úprimne)
 
-- **.docx import** (cez mammoth.js) zachová text, nadpisy, tučné/kurzívu, zoznamy, tabuľky, obrázky a odkazy.
-  Farby písma, zarovnanie, hlavičky a päty strán sa pri otvorení stratia.
+- **.docx z Wordu** si zachová formátovanie: pri uložení sa zmenia len upravené odseky, hlavičky, päty, štýly a komentáre
+  zostanú pôvodné (v editore sa neupravujú). Ak sa súbor nedá načítať presne, použije sa zjednodušený import (mammoth.js).
 - **.xlsx:** prenášajú sa hodnoty, vzorce, hárky, formáty čísel, písmo, farby, výplne a zarovnanie. Grafy, zlúčené
   bunky, podmienené formátovanie a makrá sa neprenášajú. Grafy si stiahnete ako PNG. Vzorec s funkciou,
   ktorú Yankee nepozná, ukáže `#NÁZOV?` (funkcia ostane v súbore zachovaná).
