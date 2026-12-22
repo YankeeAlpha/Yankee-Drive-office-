@@ -122,6 +122,8 @@ const GDrive = (() => {
 /* ---------- Používateľské rozhranie pre Drive (spoločné pre všetky aplikácie) ---------- */
 const DriveUI = (() => {
   function dialog(title, body, buttons = []) {
+    // Po zatvorení vrátime kurzor na miesto v texte, inak by ďalšie písanie nešlo nikam
+    const sel = getSelection(), range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null, focused = document.activeElement;
     const d = document.createElement('dialog');
     d.className = 'dlg';
     d.innerHTML = `<header><span>${escapeHtml(title)}</span><button type="button" data-close aria-label="Zavrieť">×</button></header>
@@ -134,7 +136,13 @@ const DriveUI = (() => {
       foot.appendChild(el);
     });
     d.querySelector('[data-close]').onclick = () => d.close();
-    d.addEventListener('close', () => d.remove());
+    d.addEventListener('close', () => {
+      d.remove();
+      if (focused?.isContentEditable && focused.isConnected) {
+        focused.focus();
+        if (range && focused.contains(range.startContainer)) { sel.removeAllRanges(); sel.addRange(range); }
+      }
+    });
     document.body.appendChild(d);
     d.showModal();
     return d;

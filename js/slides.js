@@ -154,7 +154,7 @@
   document.getElementById('play').onclick = () => present(0);
   document.addEventListener('keydown', e => {
     if (e.key === 'F5') { e.preventDefault(); present(e.shiftKey ? idx : 0); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); autosave.saveNow(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); nativeFile.save(e.shiftKey); }
   });
 
   /* ---------- Export ---------- */
@@ -222,6 +222,12 @@ p.addEventListener('click',()=>{if(i<S.length-1){i++;show();}});addEventListener
       setTimeout(() => { w.focus(); w.print(); }, 300);
     });
   }
+
+  const nativeFile = NativeFile.attach(doc, autosave, document.getElementById('status'), {
+    ext: 'yslides', direct: ['yslides', 'json'],
+    async build() { return { blob: (await makeYslides()).blob }; }
+  });
+  NativeFile.bindOpen(document.getElementById('open'));
 
   document.getElementById('new').onclick = () => { autosave.saveNow(); location.href = 'slides.html'; };
   addEventListener('resize', () => { fitStage(); renderThumbs(); });

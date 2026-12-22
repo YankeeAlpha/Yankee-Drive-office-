@@ -46,6 +46,27 @@
   }
   const td = (c, r) => grid.tBodies[0].rows[r]?.cells[c + 1];
 
+  // Dátum je v Exceli počet dní od 30. 12. 1899
+  function dateText(n) {
+    if (n < 0 || n > 2958465) return String(n);
+    const d = new Date(Math.round((n - 25569) * 86400) * 1000), two = x => String(x).padStart(2, '0');
+    const day = `${d.getUTCDate()}.${d.getUTCMonth() + 1}.${d.getUTCFullYear()}`, time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+    return n < 1 ? time : n % 1 ? day + ' ' + time : day;
+  }
+  // V bunke s formátom Dátum sa upravuje čitateľný dátum, uloží sa číslo
+  const isDate = ref => (sheet().styles[ref] || {}).f === 'date';
+  function editText(ref) {
+    const raw = sheet().cells[ref] ?? '';
+    const n = isDate(ref) && raw !== '' && Number(raw);
+    return typeof n === 'number' && n >= 1 && Number.isInteger(n) ? dateText(n) : raw;
+  }
+  function fromEdit(ref, text) {
+    const m = isDate(ref) && /^\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s*$/.exec(text);
+    if (!m) return text;
+    const t = new Date(Date.UTC(+m[3], m[2] - 1, +m[1]));
+    return t.getUTCDate() === +m[1] && t.getUTCMonth() === m[2] - 1 ? String(t / 86400000 + 25569) : text;
+  }
+
   function format(v, st) {
     if (isErr(v)) return String(v);
     if (typeof v === 'boolean') return v ? 'PRAVDA' : 'NEPRAVDA';
@@ -53,6 +74,7 @@
       const f = st && st.f;
       if (f === 'n2') return v.toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       if (f === 'eur') return v.toLocaleString('sk-SK', { style: 'currency', currency: 'EUR' });
+      if (f === 'date') return dateText(v);
       if (f === 'pct') return (v * 100).toLocaleString('sk-SK', { maximumFractionDigits: 2 }) + ' %';
       return Number.isInteger(v) ? v.toLocaleString('sk-SK', { useGrouping: false }) : String(+v.toFixed(10)).replace('.', ',');
     }
@@ -97,7 +119,7 @@
     for (let r = s.r1; r <= s.r2; r++) grid.tBodies[0].rows[r].cells[0].classList.add('hl');
     const ref = makeRef(cur.c, cur.r);
     cellName.textContent = s.c1 === s.c2 && s.r1 === s.r2 ? ref : `${makeRef(s.c1, s.r1)}:${makeRef(s.c2, s.r2)}`;
-    if (document.activeElement !== fbar) fbar.value = sheet().cells[ref] ?? '';
+    if (document.activeElement !== fbar) fbar.value = editText(ref);
     const st = sheet().styles[ref] || {};
     document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', !!st[b.dataset.style]));
     document.getElementById('fmt').value = st.f || '';
@@ -147,7 +169,7 @@
     const { c, r } = cur, cell = td(c, r);
     const input = document.createElement('input');
     input.className = 'cell-edit';
-    input.value = initial ?? (sheet().cells[makeRef(c, r)] ?? '');
+    input.value = initial ?? editText(makeRef(c, r));
     cell.textContent = '';
     cell.appendChild(input);
     editing = { c, r, input };
@@ -161,7 +183,7 @@
     const { c, r, input } = editing;
     editing = null;
     const ref = makeRef(c, r);
-    if (save && (sheet().cells[ref] ?? '') !== input.value) { snapshot(); setCell(ref, input.value); commit(); }
+    if (save && editText(ref) !== input.value) { snapshot(); setCell(ref, fromEdit(ref, input.value)); commit(); }
     input.remove();
     renderValues();
   }
@@ -216,7 +238,6 @@
       if (k === 'z') { e.preventDefault(); restore(undoStack, redoStack); }
       else if (k === 'y') { e.preventDefault(); restore(redoStack, undoStack); }
       else if (k === 'b' || k === 'i' || k === 'u') { e.preventDefault(); toggleStyle(k); }
-      else if (k === 's') { e.preventDefault(); autosave.saveNow(); }
       else if (k === 'a') { e.preventDefault(); anchor = { c: 0, r: 0 }; cur = { c: COLS - 1, r: ROWS - 1 }; renderSelection(); updateStats(); }
       return;
     }
@@ -331,15 +352,26 @@
     'Vzorce začínajú znakom =, napr. =A1+B1 alebo =SUM(A1:A10)\n\n' +
     'Operátory: + - * / ^ & = <> < > <= >= %\n\nDostupné funkcie:\n' + Formula.functions.join(', '));
 
+  // Ctrl+S kdekoľvek na stránke, aj počas písania do bunky, riadku vzorcov alebo názvu
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+    e.preventDefault();
+    if (editing) finishEdit(true); else if (document.activeElement === fbar) commitBar();
+    nativeFile.save(e.shiftKey);
+  });
+
   /* ---------- Riadok vzorcov ---------- */
   fbar.addEventListener('focus', () => { if (editing) finishEdit(true); });
+  function commitBar() {
+    const ref = makeRef(cur.c, cur.r);
+    if (editText(ref) !== fbar.value) { snapshot(); setCell(ref, fromEdit(ref, fbar.value)); commit(); }
+  }
   fbar.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const ref = makeRef(cur.c, cur.r);
-      if ((sheet().cells[ref] ?? '') !== fbar.value) { snapshot(); setCell(ref, fbar.value); commit(); }
+      commitBar();
       fbar.blur(); move(0, 1);
-    } else if (e.key === 'Escape') { fbar.value = sheet().cells[makeRef(cur.c, cur.r)] ?? ''; fbar.blur(); }
+    } else if (e.key === 'Escape') { fbar.value = editText(makeRef(cur.c, cur.r)); fbar.blur(); }
   });
 
   /* ---------- Hárky ---------- */
@@ -489,6 +521,33 @@
     statusEl: document.getElementById('status'),
     saves: [{ label: 'Uložiť na Drive (.xlsx)', make: async () => { chartNote(); return makeXlsx(); } }]
   });
+
+  const nativeFile = NativeFile.attach(doc, autosave, document.getElementById('status'), {
+    ext: 'xlsx', direct: ['xlsx', 'csv', 'tsv'],
+    async build(ext, original) {
+      const c = doc.content, full = c.truncated ? [`údaje za riadkom ${MAX_ROWS} alebo stĺpcom ${numToCol(MAX_COLS - 1)}, ktoré sa nenačítali`] : [];
+      const note = c.sheets.some(s => s.charts.length) ? 'Pozn.: grafy vytvorené v Yankee Office zostávajú v Yankee Office, do súboru sa neukladajú.' : '';
+      if (ext === 'csv' || ext === 'tsv') {
+        const fmt = c.csv || { delim: ext === 'tsv' ? '\t' : ';', nl: '\r\n', end: true, bom: true, enc: 'utf-8' };
+        if (c.sheets.length > 1) full.push('ostatné hárky (CSV má iba jeden)');
+        return { blob: XlsxIO.writeCSV(c.sheets[0], fmt), risks: full, note, full: true };
+      }
+      if (!original) return { blob: await XlsxIO.write(c, 'xlsx'), risks: full, note, full: true };
+      let why;
+      try {
+        const base = await XlsxIO.read(original, 'xlsx');
+        why = XlsxPatch.structural(c, base);
+        if (!why) return { blob: await XlsxPatch.patch(original, c, base), note };
+      } catch (err) { console.warn('Zápis po bunkách zlyhal:', err); }
+      return { blob: await XlsxIO.write(c, 'xlsx'), risks: [...full, ...await XlsxIO.risks(original)], note, full: true };
+    },
+    // Po úplnom prepísaní zodpovedajú hárky v súbore tým v dokumente
+    saved(out) {
+      if (/\.xlsx$/i.test(doc.file.name)) { doc.content.sheets.forEach(s => { s.src = s.name; }); delete doc.content.csv; }
+      if (out.full) delete doc.content.truncated;
+    }
+  });
+  NativeFile.bindOpen(document.getElementById('open'));
 
   document.getElementById('new').onclick = () => { autosave.saveNow(); location.href = 'sheet.html'; };
 

@@ -315,5 +315,23 @@ const Docx = (() => {
     return res.value;
   }
 
-  return { fromHtml, toHtml };
+  /* Čo by zo súboru z iného programu zmizlo, keby sme ho prepísali. Vlastné súbory vracajú []. */
+  async function risks(arrayBuffer) {
+    if (!window.JSZip) await loadScript('vendor/jszip.min.js');
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const text = async p => zip.file(p) ? zip.file(p).async('string') : '';
+    if ((await text('docProps/app.xml')).includes('<Application>Yankee Office</Application>')) return [];
+    const x = await text('word/document.xml'), has = re => Object.keys(zip.files).some(n => re.test(n));
+    const out = ['písma, farby, veľkosti a zarovnanie textu, okraje strany'];
+    if (has(/^word\/(header|footer)\d*\.xml$/)) out.push('hlavička a päta strany');
+    if (has(/^word\/comments\.xml$/)) out.push('komentáre');
+    if (/<w:(footnote|endnote)Reference\b/.test(x)) out.push('poznámky pod čiarou');
+    if (/<w:(ins|del)\b/.test(x)) out.push('sledované zmeny');
+    if (/<w:(sdt|fldSimple|instrText)\b/.test(x)) out.push('polia, formuláre a automatický obsah');
+    if (/<w:txbxContent\b|<c:chart\b|<w:object\b/.test(x)) out.push('textové polia, grafy a vložené objekty');
+    if (has(/^_xmlsignatures\//)) out.push('elektronický podpis');
+    return out;
+  }
+
+  return { fromHtml, toHtml, risks };
 })();

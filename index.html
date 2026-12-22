@@ -74,6 +74,7 @@
 <script src="js/docx.js"></script>
 <script src="js/xlsxio.js"></script>
 <script src="js/gdrive.js"></script>
+<script src="js/nativefile.js"></script>
 <script src="js/templates.js"></script>
 <script>
 const LABEL = { writer: 'T', sheet: 'X', slides: 'P' };
@@ -88,7 +89,7 @@ function renderDocs() {
   el.innerHTML = list.map(d => `
     <div class="doc-row">
       <div class="ico ${d.type}">${LABEL[d.type] || '?'}</div>
-      <a class="name" href="${PAGE[d.type]}?id=${d.id}">${escapeHtml(d.title)}</a>
+      <a class="name" href="${PAGE[d.type]}?id=${d.id}"${d.file ? ` title="${escapeHtml(d.file.path)}"` : ''}>${escapeHtml(d.title)}${d.file ? (d.dirty ? ' <small>● neuložené v súbore</small>' : ' <small>📄 súbor</small>') : ''}</a>
       <span class="date">${new Date(d.updated).toLocaleString('sk-SK')}</span>
       <button data-dup="${d.id}" title="Duplikovať">Kópia</button>
       <button class="del" data-del="${d.id}" title="Vymazať">Vymazať</button>
@@ -138,6 +139,7 @@ async function openBlob(blob, name) {
   catch (err) { alert(err.message); }
 }
 document.getElementById('openLocal').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openBlob(f, f.name); };
+NativeFile.bindOpen(document.getElementById('openLocal'));
 document.getElementById('openDrive').onclick = () => DriveUI.openFromDrive();
 document.getElementById('driveCfg').onclick = () => DriveUI.settings();
 // Pretiahnutie súboru na stránku
@@ -150,10 +152,7 @@ if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files &&
 const openToken = new URLSearchParams(location.search).get('open');
 if (openToken) {
   history.replaceState(null, '', location.pathname);
-  fetch('__open/' + encodeURIComponent(openToken), { cache: 'no-store' }).then(async r => {
-    if (!r.ok) throw new Error('Súbor sa nepodarilo načítať.');
-    openBlob(await r.blob(), decodeURIComponent(r.headers.get('X-File-Name') || 'dokument'));
-  }).catch(err => alert(err.message));
+  fetch('__open/' + encodeURIComponent(openToken), { cache: 'no-store' }).then(NativeFile.openResponse).catch(err => alert(err.message));
 }
 
 /* ---------- Inštalácia ako aplikácia (PWA) ---------- */

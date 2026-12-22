@@ -95,7 +95,7 @@
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
-    if (k === 's') { e.preventDefault(); autosave.saveNow(); }
+    if (k === 's') { e.preventDefault(); nativeFile.save(e.shiftKey); }
     else if (k === 'h') { e.preventDefault(); findReplace(); }
     else if (k === 'p') { e.preventDefault(); window.print(); }
   });
@@ -138,6 +138,14 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4p
     statusEl: document.getElementById('status'),
     saves: [{ label: 'Uložiť na Drive (.docx)', make: () => { autosave.saveNow(); return makeDocx(); } }]
   });
+
+  const nativeFile = NativeFile.attach(doc, autosave, document.getElementById('status'), {
+    ext: 'docx', direct: ['docx'],
+    async build(ext, original) {
+      return { blob: (await makeDocx()).blob, risks: original ? await Docx.risks(await original.arrayBuffer()) : [] };
+    }
+  });
+  NativeFile.bindOpen(document.getElementById('open'));
 
   updateCount();
   editor.focus();

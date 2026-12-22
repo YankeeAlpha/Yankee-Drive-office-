@@ -270,13 +270,16 @@ const Formula = (() => {
   }
 
   function literal(raw) {
+    if (typeof raw === 'string' && raw[0] === "'") return raw.slice(1); // '00123 = text, nie číslo
     const s = String(raw).trim();
+    if (/^(TRUE|PRAVDA)$/i.test(s)) return true;
+    if (/^(FALSE|NEPRAVDA)$/i.test(s)) return false;
     if (/^[+-]?(\d+([.,]\d+)?|[.,]\d+)([eE][+-]?\d+)?$/.test(s)) return Number(s.replace(',', '.'));
     if (/^[+-]?\d+([.,]\d+)?\s?%$/.test(s)) return Number(s.replace('%', '').replace(',', '.')) / 100;
     return raw;
   }
 
-  return { computeAll, computeWorkbook, toExcel, colToNum, numToCol, parseRef, makeRef, isErr, functions: Object.keys(FN) };
+  return { computeAll, computeWorkbook, toExcel, literal, colToNum, numToCol, parseRef, makeRef, isErr, functions: Object.keys(FN) };
 })();
 
 if (typeof module !== 'undefined') module.exports = Formula;

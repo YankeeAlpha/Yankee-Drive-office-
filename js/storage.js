@@ -83,21 +83,25 @@ function openOrCreate(type, defaultTitle, defaultContent) {
 
 /* Automatické ukladanie s oneskorením */
 function makeAutosave(doc, getContent, statusEl) {
-  let timer = null;
+  let timer = null, gen = 0;
   function saveNow() {
-    clearTimeout(timer);
+    clearTimeout(timer); timer = null;
     doc.content = getContent();
     if (Store.save(doc) && statusEl) {
       statusEl.textContent = 'Uložené ' + new Date().toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+      if (api.onSaved) api.onSaved();
     }
   }
   function schedule() {
+    gen++;
+    if (api.onChange) api.onChange();
     if (statusEl) statusEl.textContent = 'Ukladám…';
     clearTimeout(timer);
     timer = setTimeout(saveNow, 600);
   }
   window.addEventListener('beforeunload', () => { if (timer) saveNow(); });
-  return { schedule, saveNow };
+  const api = { schedule, saveNow, generation: () => gen }; // onChange, onSaved nastavuje NativeFile
+  return api;
 }
 
 function bindTitle(doc, input, autosave) {
@@ -137,7 +141,7 @@ async function importFile(blob, filename) {
   const ext = (filename.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
   const base = filename.replace(/\.yslides\.json$/i, '').replace(/\.[^.]+$/, '') || 'Dokument';
   if (ext === 'docx') {
-    const html = await Docx.toHtml(await blob.arrayBuffer());
+    const html = sanitizeHtml(await Docx.toHtml(await blob.arrayBuffer()));
     return Store.create('writer', base, html);
   }
   if (['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'tsv'].includes(ext)) {
@@ -168,7 +172,7 @@ function sanitizeHtml(html) {
   const tmp = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html').body;
   tmp.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(n => n.remove());
   tmp.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => {
-    if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+    if (/^on/i.test(a.name) || (/^(href|src|xlink:href|action|formaction)$/i.test(a.name) && /^javascript:/i.test(a.value.replace(/[\u0000-\u0020]/g, '')))) n.removeAttribute(a.name);
   }));
   return tmp.innerHTML;
 }
