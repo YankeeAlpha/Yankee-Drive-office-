@@ -1,5 +1,5 @@
 /* Zoznam súborov aplikácie – používa ho offline režim (sw.js) aj „Stiahnuť do PC" */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const APP_FILES = [
   'index.html', 'writer.html', 'sheet.html', 'slides.html', 'manifest.webmanifest', 'sw.js', 'README.md',
   'css/style.css',

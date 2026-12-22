@@ -146,6 +146,16 @@ document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTra
 // Otvorenie súboru z operačného systému (nainštalovaná aplikácia, „Otvoriť pomocou")
 if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files && p.files[0]) { const f = await p.files[0].getFile(); openBlob(f, f.name); } });
 
+// Súbor odovzdaný spúšťačom YankeeOS (index.html?open=<jednorazový kľúč>)
+const openToken = new URLSearchParams(location.search).get('open');
+if (openToken) {
+  history.replaceState(null, '', location.pathname);
+  fetch('__open/' + encodeURIComponent(openToken), { cache: 'no-store' }).then(async r => {
+    if (!r.ok) throw new Error('Súbor sa nepodarilo načítať.');
+    openBlob(await r.blob(), decodeURIComponent(r.headers.get('X-File-Name') || 'dokument'));
+  }).catch(err => alert(err.message));
+}
+
 /* ---------- Inštalácia ako aplikácia (PWA) ---------- */
 let installEvt = null;
 const installBtn = document.getElementById('install');
