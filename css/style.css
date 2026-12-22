@@ -231,3 +231,15 @@ dialog.dlg::backdrop { background: rgba(15,20,35,.45); }
   .topbar .tb-btn { padding: 5px 8px; font-size: 13px; }
   select.tb-btn { max-width: 130px; }
 }
+
+/* ---------- Obsah z pôvodného .docx ---------- */
+#editor [data-p] { white-space: pre-wrap; }
+#editor [data-num]::before { content: attr(data-num); display: inline-block; min-width: 18pt; padding-right: 4pt; text-indent: 0; box-sizing: border-box; white-space: pre; }
+#editor .w-hidden { display: none; }
+#editor .w-tab { display: inline-block; width: 2.5em; }
+#editor .w-ins { border-bottom: 1px dashed #2f7d4f; }
+#editor .w-field { background: rgba(120,130,150,.14); border-radius: 2px; }
+#editor .w-break { display: block; text-align: center; font-size: 11px; color: #8a92a3; border-top: 1px dashed #b9c0cd; margin: 8px 0; text-indent: 0; }
+#editor .w-obj { background: #f1f3f7; border: 1px dashed #b9c0cd; border-radius: 4px; padding: 2px 6px; color: #5b6475; }
+#editor table.w-bare td { border: 1px dotted #d5d9e2; }
+@media print { #editor .w-break { visibility: hidden; height: 0; margin: 0; border: 0; break-after: page; } #editor .w-field { background: none; } #editor table.w-bare td { border: 0; } }

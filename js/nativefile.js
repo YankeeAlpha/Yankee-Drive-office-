@@ -16,7 +16,8 @@ const NativeFile = (() => {
     if (!r.ok) throw new Error('Súbor sa nepodarilo načítať.');
     const info = infoOf(r), blob = await r.blob();
     const old = Store.list().find(d => d.file && d.file.handle === info.handle);
-    if (old && old.file.rev === info.rev) { location.href = PAGE_FOR[old.type] + '?id=' + old.id; return; }
+    const stale = old && old.type === 'writer' && !old.pkg && !old.dirty; // načítané staršou verziou, bez formátovania
+    if (old && old.file.rev === info.rev && !stale) { location.href = PAGE_FOR[old.type] + '?id=' + old.id; return; }
     const fresh = await importFile(blob, info.name);
     if (old) {
       if (old.dirty) {
@@ -56,7 +57,8 @@ const NativeFile = (() => {
 
   /* opts.ext       prípona pre „Uložiť ako"
      opts.direct    prípony, do ktorých vieme zapísať späť
-     opts.build(ext, original) -> { blob, risks: [čo by sa stratilo], note }  (original = Blob súboru na disku alebo null)
+     opts.build(ext, original, disk) -> { blob, risks: [čo by sa stratilo], note }
+                    (original = súbor na disku, z ktorého dokument vznikol, alebo null; disk = súbor, ktorý sa prepíše)
      opts.saved()   po úspešnom uložení */
   function attach(doc, autosave, statusEl, opts) {
     let busy = false;
@@ -135,7 +137,7 @@ const NativeFile = (() => {
 
     async function write(disk, base, ext) {
       const gen = autosave.generation();
-      const out = await opts.build(ext, base);
+      const out = await opts.build(ext, base, disk.blob);
       if (out.risks && out.risks.length) {
         const v = await choose('Časť súboru by sa stratila', `<p>Pri uložení do pôvodného súboru <b>${escapeHtml(doc.file.name)}</b> sa neprenesie:</p>
           <ul>${out.risks.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>

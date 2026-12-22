@@ -141,8 +141,13 @@ async function importFile(blob, filename) {
   const ext = (filename.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
   const base = filename.replace(/\.yslides\.json$/i, '').replace(/\.[^.]+$/, '') || 'Dokument';
   if (ext === 'docx') {
-    const html = sanitizeHtml(await Docx.toHtml(await blob.arrayBuffer()));
-    return Store.create('writer', base, html);
+    const buf = await blob.arrayBuffer();
+    try {
+      const html = await DocxKeep.toHtml(buf), doc = Store.create('writer', base, html);
+      doc.pkg = await Packages.put(buf); Store.save(doc); // pôvodný súbor, do ktorého sa zapíšu zmeny
+      return doc;
+    } catch (err) { console.warn('Presné načítanie zlyhalo, používa sa zjednodušené:', err); }
+    return Store.create('writer', base, sanitizeHtml(await Docx.toHtml(buf)));
   }
   if (['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'tsv'].includes(ext)) {
     return Store.create('sheet', base, await XlsxIO.read(blob, ext));
